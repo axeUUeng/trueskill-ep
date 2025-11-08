@@ -3,6 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Tuple
 
+from trueskill_ep.logging_utils import get_logger
+
+logger = get_logger()
 
 @dataclass
 class Gaussian:
@@ -28,6 +31,7 @@ class Gaussian:
         """Validate parameters after initialization."""
         if self.sigma2 <= 0:
             raise ValueError("Variance σ² must be positive")
+        logger.info("Gaussian initialized: mu=%.4f sigma2=%.6f", self.mu, self.sigma2)
 
     @classmethod
     def from_canonical(cls, tau: float, eta: float) -> "Gaussian":
@@ -50,9 +54,17 @@ class Gaussian:
             canonical parameters.
         """
         if tau <= 0:
+            logger.info("Gaussian.from_canonical invalid tau=%.6f eta=%.6f", tau, eta)
             raise ValueError("Precision τ must be positive")
         mu = eta / tau
         sigma2 = 1.0 / tau
+        logger.info(
+            "Gaussian.from_canonical: tau=%.6f eta=%.6f -> mu=%.4f sigma2=%.6f",
+            tau,
+            eta,
+            mu,
+            sigma2,
+        )
         return cls(mu, sigma2)
 
     def to_canonical(self) -> Tuple[float, float]:
@@ -75,7 +87,15 @@ class Gaussian:
         """
         tau1, eta1 = self.to_canonical()
         tau2, eta2 = other.to_canonical()
-        return Gaussian.from_canonical(tau1 + tau2, eta1 + eta2)
+        result = Gaussian.from_canonical(tau1 + tau2, eta1 + eta2)
+        logger.info(
+            "Gaussian.prod: %s * %s -> mu=%.4f sigma2=%.6f",
+            self,
+            other,
+            result.mu,
+            result.sigma2,
+        )
+        return result
 
     def __mul__(self, other: "Gaussian") -> "Gaussian":  # type: ignore[override]
         """Alias for :meth:`prod` (product of independent Gaussians)."""
@@ -97,10 +117,24 @@ class Gaussian:
         result_tau = tau1 - tau2
         result_eta = eta1 - eta2
         if result_tau <= 0:
+            logger.info(
+                "Gaussian.divide invalid: numerator=%s denominator=%s result_tau=%.6f",
+                self,
+                other,
+                result_tau,
+            )
             raise ValueError(
                 "Resulting precision must be positive; attempted invalid division."
             )
-        return Gaussian.from_canonical(result_tau, result_eta)
+        result = Gaussian.from_canonical(result_tau, result_eta)
+        logger.info(
+            "Gaussian.divide: %s / %s -> mu=%.4f sigma2=%.6f",
+            self,
+            other,
+            result.mu,
+            result.sigma2,
+        )
+        return result
 
     @property
     def sigma(self) -> float:
@@ -118,8 +152,20 @@ class Gaussian:
         """
         sigma2_new = self.sigma2 + s2
         if sigma2_new <= 0:
+            logger.info(
+                "Gaussian.with_added_variance invalid s2=%.6f current_sigma2=%.6f",
+                s2,
+                self.sigma2,
+            )
             raise ValueError("Resulting variance must be positive")
-        return Gaussian(self.mu, sigma2_new)
+        result = Gaussian(self.mu, sigma2_new)
+        logger.info(
+            "Gaussian.with_added_variance: mu=%.4f sigma2=%.6f (+%.6f)",
+            result.mu,
+            result.sigma2,
+            s2,
+        )
+        return result
 
     def __repr__(self) -> str:
         return f"Gaussian(mu={self.mu:.4f}, sigma={self.sigma:.4f})"

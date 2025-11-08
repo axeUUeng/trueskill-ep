@@ -6,6 +6,9 @@ from typing import Union
 import numpy as np
 from scipy.special import ndtr, log_ndtr, ndtri
 
+from trueskill_ep.logging_utils import get_logger
+
+logger = get_logger()
 
 LOG2PI = log(2.0 * pi)
 
@@ -66,6 +69,7 @@ def V(z: Union[float, np.ndarray], side: str = "upper") -> np.ndarray:
         return V_win(z)
     if side == "lower":
         return V_loss(z)
+    logger.info("V(): invalid side=%s", side)
     raise ValueError("side must be 'upper' or 'lower'")
 
 
@@ -75,6 +79,7 @@ def W(z: Union[float, np.ndarray], side: str = "upper") -> np.ndarray:
         return W_win(z)
     if side == "lower":
         return W_loss(z)
+    logger.info("W(): invalid side=%s", side)
     raise ValueError("side must be 'upper' or 'lower'")
 
 
@@ -87,6 +92,7 @@ def _interval_Z(z_a: np.ndarray, z_b: np.ndarray) -> np.ndarray:
     # Fallback to log-space if underflow or non-positive due to cancellation
     mask = (Z <= tiny) | ~np.isfinite(Z)
     if np.any(mask):
+        logger.info("_interval_Z: using log-space fallback for %d entries", int(np.sum(mask)))
         Z_alt = np.exp(log_ndtr(zb[mask])) - np.exp(log_ndtr(za[mask]))
         Z = np.where(mask, Z_alt, Z)
     return Z
@@ -102,6 +108,7 @@ def V_interval(z_a: Union[float, np.ndarray], z_b: Union[float, np.ndarray]) -> 
     zb = np.asarray(z_b, dtype=float)
     Z = _interval_Z(za, zb)
     if np.any(Z <= 0):
+        logger.info("V_interval(): non-positive Z detected")
         raise ValueError("Interval probability Z is non-positive; invalid bounds or severe underflow")
     num = phi(za) - phi(zb)
     return num / Z
@@ -113,6 +120,7 @@ def W_interval(z_a: Union[float, np.ndarray], z_b: Union[float, np.ndarray]) -> 
     zb = np.asarray(z_b, dtype=float)
     Z = _interval_Z(za, zb)
     if np.any(Z <= 0):
+        logger.info("W_interval(): non-positive Z detected")
         raise ValueError("Interval probability Z is non-positive; invalid bounds or severe underflow")
     v = V_interval(za, zb)
     term = (za * phi(za) - zb * phi(zb)) / Z
@@ -133,7 +141,16 @@ def draw_margin(beta: float, draw_probability: float) -> float:
         Target draw probability p in (0, 1).
     """
     if not (0.0 < draw_probability < 1.0):
+        logger.info("draw_margin(): invalid draw_probability=%.3f", draw_probability)
         raise ValueError("draw_probability must be in (0, 1)")
     if beta <= 0:
+        logger.info("draw_margin(): invalid beta=%.3f", beta)
         raise ValueError("beta must be > 0")
-    return (2.0 ** 0.5) * beta * ndtri((draw_probability + 1.0) / 2.0)
+    margin = (2.0 ** 0.5) * beta * ndtri((draw_probability + 1.0) / 2.0)
+    logger.info(
+        "draw_margin(): beta=%.3f draw_probability=%.3f margin=%.6f",
+        beta,
+        draw_probability,
+        margin,
+    )
+    return margin
