@@ -55,11 +55,8 @@ def prior_message(mu0: float, sigma0: float) -> Gaussian:
     """
     result = Gaussian(mu=mu0, sigma2=sigma0 ** 2)
     logger.info(
-        "prior_message(): mu0=%.3f sigma0=%.3f -> mu=%.3f sigma2=%.6f",
-        mu0,
-        sigma0,
-        result.mu,
-        result.sigma2,
+        f"prior_message(): mu0={mu0:.3f} sigma0={sigma0:.3f} -> "
+        f"mu={result.mu:.3f} sigma2={result.sigma2:.6f}"
     )
     return result
 
@@ -86,10 +83,8 @@ def performance_message(skill: Gaussian, beta: float) -> Gaussian:
     # Convolution of two Gaussians: μ_p = μ_s, σ²_p = σ²_s + β²
     result = Gaussian(skill.mu, skill.sigma2 + beta ** 2)
     logger.info(
-        "performance_message(): skill=%s beta=%.3f -> sigma2=%.6f",
-        skill,
-        beta,
-        result.sigma2,
+        f"performance_message(): skill={skill} beta={beta:.3f} -> "
+        f"sigma2={result.sigma2:.6f}"
     )
     return result
 
@@ -108,10 +103,8 @@ def team_sum_forward(performers: Iterable[Gaussian]) -> Gaussian:
         var += p.sigma2
     result = Gaussian(mus, var)
     logger.info(
-        "team_sum_forward(): count=%d -> mu=%.3f sigma2=%.6f",
-        len(performers),
-        result.mu,
-        result.sigma2,
+        f"team_sum_forward(): count={len(performers)} -> "
+        f"mu={result.mu:.3f} sigma2={result.sigma2:.6f}"
     )
     return result
 
@@ -134,10 +127,7 @@ def team_sum_backward(team_total: Gaussian, performers: List[Gaussian]) -> List[
             msg_i = team_total
         updated.append(msg_i)
         logger.info(
-            "team_sum_backward(): performer=%d/%d -> %s",
-            i + 1,
-            len(performers),
-            msg_i,
+            f"team_sum_backward(): performer={i + 1}/{len(performers)} -> {msg_i}"
         )
     return updated
 
@@ -147,7 +137,7 @@ def diff_forward(team_a: Gaussian, team_b: Gaussian) -> Gaussian:
     mu = team_a.mu - team_b.mu
     sigma2 = team_a.sigma2 + team_b.sigma2
     result = Gaussian(mu, sigma2)
-    logger.info("diff_forward(): team_a=%s team_b=%s -> %s", team_a, team_b, result)
+    logger.info(f"diff_forward(): team_a={team_a} team_b={team_b} -> {result}")
     return result
 
 
@@ -159,7 +149,9 @@ def diff_backward(diff_new: Gaussian, team_a: Gaussian, team_b: Gaussian) -> Tup
     """
     msg_to_a = diff_new / Gaussian(-team_b.mu, team_b.sigma2)  # treat -t_B
     msg_to_b = diff_new / Gaussian(team_a.mu, team_a.sigma2)
-    logger.info("diff_backward(): diff=%s -> msg_to_a=%s msg_to_b=%s", diff_new, msg_to_a, msg_to_b)
+    logger.info(
+        f"diff_backward(): diff={diff_new} -> msg_to_a={msg_to_a} msg_to_b={msg_to_b}"
+    )
     # The above uses a simplification; callers can further combine with priors
     return msg_to_a, msg_to_b
 
@@ -219,11 +211,8 @@ def outcome_message(diff: Gaussian, outcome: str, draw_margin: float) -> Tuple[G
     sigma2_new = max(sigma2_new, 1e-12)
     new_diff = Gaussian(mu_new, sigma2_new)
     logger.info(
-        "outcome_message(): outcome=%s draw_margin=%.3f -> mu=%.3f sigma2=%.6f",
-        outcome,
-        draw_margin,
-        mu_new,
-        sigma2_new,
+        f"outcome_message(): outcome={outcome} draw_margin={draw_margin:.3f} -> "
+        f"mu={mu_new:.3f} sigma2={sigma2_new:.6f}"
     )
     # For EP the outgoing message is computed by dividing the new marginal
     # by the incoming marginal. Here we return both for later combination.
