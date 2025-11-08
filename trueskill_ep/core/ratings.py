@@ -109,13 +109,10 @@ def rate(
         total = len(matches)  # type: ignore[arg-type]
     except Exception:
         total = None
+    total_str = str(total) if total is not None else "?"
     logger.info(
-        "rate(): matches=%s beta=%.3f draw_prob=%.3f margin=%.3f ep_passes=%d",
-        str(total) if total is not None else "?",
-        beta,
-        draw_probability,
-        margin,
-        ep_passes,
+        f"rate(): matches={total_str} beta={beta:.3f} draw_prob={draw_probability:.3f} "
+        f"margin={margin:.3f} ep_passes={ep_passes}"
     )
 
     # Initialize new players
@@ -167,17 +164,12 @@ def rate(
         ratings[player_a] = Rating(mu=mu_a_new, sigma=s2_a_new ** 0.5)
         ratings[player_b] = Rating(mu=mu_b_new, sigma=s2_b_new ** 0.5)
         logger.debug(
-            "update: %s vs %s outcome=%s | mu_a=%.3f->%.3f mu_b=%.3f->%.3f",
-            player_a,
-            player_b,
-            outcome,
-            mu_a,
-            ratings[player_a].mu,
-            mu_b,
-            ratings[player_b].mu,
+            f"update: {player_a} vs {player_b} outcome={outcome} | "
+            f"mu_a={mu_a:.3f}->{ratings[player_a].mu:.3f} "
+            f"mu_b={mu_b:.3f}->{ratings[player_b].mu:.3f}"
         )
 
-    logger.info("rate(): finished; players=%d", len(ratings))
+    logger.info(f"rate(): finished; players={len(ratings)}")
     return ratings
 
 
@@ -206,7 +198,7 @@ def rate_season(
         per_season.setdefault(season_id, []).append((a, b, outcome))
 
     results: Dict[str, Dict[str, Rating]] = {}
-    logger.info("rate_season(): seasons=%d", len(per_season))
+    logger.info(f"rate_season(): seasons={len(per_season)}")
     for season_id in sorted(per_season.keys()):
         ratings = rate(
             per_season[season_id],
@@ -217,7 +209,7 @@ def rate_season(
             ep_passes=ep_passes,
         )
         results[season_id] = ratings
-        logger.info("rate_season(): season=%s teams=%d", season_id, len(ratings))
+        logger.info(f"rate_season(): season={season_id} teams={len(ratings)}")
     return results
 
 
@@ -260,11 +252,8 @@ def rate_stream(
         matches = list(matches)
     total = len(matches)
     logger.info(
-        "rate_stream(): matches=%d beta=%.3f draw_prob=%.3f margin=%.3f",
-        total,
-        beta,
-        draw_probability,
-        margin,
+        f"rate_stream(): matches={total} beta={beta:.3f} "
+        f"draw_prob={draw_probability:.3f} margin={margin:.3f}"
     )
 
     for i, (date, a, b, outcome) in enumerate(matches, 1):
@@ -298,19 +287,14 @@ def rate_stream(
         ratings[a] = Rating(mu=mu_a, sigma=s2_a ** 0.5)
         ratings[b] = Rating(mu=mu_b, sigma=s2_b ** 0.5)
         logger.debug(
-            "[%s] %s vs %s outcome=%s | mu_a=%.3f mu_b=%.3f",
-            str(date),
-            a,
-            b,
-            outcome,
-            ratings[a].mu,
-            ratings[b].mu,
+            f"[{date}] {a} vs {b} outcome={outcome} | "
+            f"mu_a={ratings[a].mu:.3f} mu_b={ratings[b].mu:.3f}"
         )
         if i % 50 == 0 or i == total:
-            logger.info("rate_stream(): processed %d/%d matches", i, total)
+            logger.info(f"rate_stream(): processed {i}/{total} matches")
 
         history.setdefault(a, []).append((date, ratings[a]))
         history.setdefault(b, []).append((date, ratings[b]))
 
-    logger.info("rate_stream(): finished; teams=%d", len(history))
+    logger.info(f"rate_stream(): finished; teams={len(history)}")
     return history
