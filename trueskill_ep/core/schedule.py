@@ -19,7 +19,7 @@ implemented in :mod:`ep` and :mod:`ratings`.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, List
+from typing import Callable, Iterable, List
 
 
 @dataclass
@@ -37,3 +37,18 @@ class Schedule:
         """Execute all steps in order."""
         for step in self.steps:
             step()
+
+
+@dataclass
+class MatchSchedule(Schedule):
+    """Concrete schedule for a single 1v1 match.
+
+    This lightweight schedule wires the logical order of updates. It is
+    deliberately minimal and delegates math to factor helpers.
+    """
+
+    steps: List[Callable[[], None]]
+
+    @classmethod
+    def build(cls, steps: List[Callable[[], None]]) -> "MatchSchedule":
+        return cls(steps=steps)
