@@ -1,3 +1,3 @@
-from .core.ratings import rate, Rating
+from .core.ratings import rate, rate_season, Rating
 
-__all__ = ["rate", "Rating"]
+__all__ = ["rate", "rate_season", "Rating"]
