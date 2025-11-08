@@ -41,15 +41,13 @@ def _load_df(
             # Use bundled sample year range
             df = datasets.load_allsvenskan(2023, 2024)
             logger.info(
-                "Loaded CSV dataset for Allsvenskan seasons 2023-2024 (%d rows)",
-                len(df),
+                f"Loaded CSV dataset for Allsvenskan seasons 2023-2024 ({len(df)} rows)"
             )
             return df
         elif league == "shl":
             df = datasets.load_shl(2023, 2024)
             logger.info(
-                "Loaded CSV dataset for SHL seasons 2023-2024 (%d rows)",
-                len(df),
+                f"Loaded CSV dataset for SHL seasons 2023-2024 ({len(df)} rows)"
             )
             return df
         else:
@@ -70,9 +68,7 @@ def _load_df(
             save_path=save_merged_csv,
         )
         logger.info(
-            "Loaded Allsvenskan API seasons=%s rows=%d",
-            ",".join(map(str, seasons)),
-            len(df),
+            f"Loaded Allsvenskan API seasons={','.join(map(str, seasons))} rows={len(df)}"
         )
         return df
     elif league == "shl":
@@ -82,9 +78,7 @@ def _load_df(
             seasons = ["2023-2024"]
         df = api_client.load_shl_df_many(seasons, force_refresh=force_refresh)
         logger.info(
-            "Loaded SHL API seasons=%s rows=%d",
-            ",".join(map(str, seasons)),
-            len(df),
+            f"Loaded SHL API seasons={','.join(map(str, seasons))} rows={len(df)}"
         )
         return df
     else:
@@ -155,7 +149,7 @@ def main():
     # Configure logging if requested
     if args.log_level:
         setup_logging(args.log_level)
-        logger.info("Log level overridden via CLI: %s", args.log_level)
+        logger.info(f"Log level overridden via CLI: {args.log_level}")
 
     df = _load_df(
         args.league,
@@ -172,7 +166,7 @@ def main():
         for season_id, part in df.groupby("season_id"):
             out_path = out_dir / f"{args.league}_{season_id}.csv"
             part.sort_values(["season_id", "date"]).to_csv(out_path, index=False)
-            logger.info("Saved per-season CSV: %s", str(out_path))
+            logger.info(f"Saved per-season CSV: {str(out_path)}")
     # Basic dataset summary
     try:
         n_matches = len(df)
@@ -182,12 +176,8 @@ def main():
         first_date = str(df_dates.min().date()) if not df_dates.isna().all() else "?"
         last_date = str(df_dates.max().date()) if not df_dates.isna().all() else "?"
         logger.info(
-            "dataset: matches=%d seasons=%s teams=%d date_range=%s..%s",
-            n_matches,
-            ",".join(map(str, seasons)),
-            len(teams),
-            first_date,
-            last_date,
+            f"dataset: matches={n_matches} seasons={','.join(map(str, seasons))} "
+            f"teams={len(teams)} date_range={first_date}..{last_date}"
         )
     except Exception:
         pass
@@ -266,9 +256,9 @@ def main():
                 team_b = [str(first.away_team)]
                 g = viz_graph.match_factor_graph(team_a, team_b)
                 out_path = viz_graph.render_graph(g, args.graph_out, format="svg")
-                logger.info("Factor graph written to: %s", out_path)
+                logger.info(f"Factor graph written to: {out_path}")
         except Exception as e:
-            logger.warning("Graph rendering failed: %s", e)
+            logger.warning(f"Graph rendering failed: {e}")
 
 
 if __name__ == "__main__":

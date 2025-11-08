@@ -69,7 +69,7 @@ def V(z: Union[float, np.ndarray], side: str = "upper") -> np.ndarray:
         return V_win(z)
     if side == "lower":
         return V_loss(z)
-    logger.info("V(): invalid side=%s", side)
+    logger.info(f"V(): invalid side={side}")
     raise ValueError("side must be 'upper' or 'lower'")
 
 
@@ -79,7 +79,7 @@ def W(z: Union[float, np.ndarray], side: str = "upper") -> np.ndarray:
         return W_win(z)
     if side == "lower":
         return W_loss(z)
-    logger.info("W(): invalid side=%s", side)
+    logger.info(f"W(): invalid side={side}")
     raise ValueError("side must be 'upper' or 'lower'")
 
 
@@ -92,7 +92,9 @@ def _interval_Z(z_a: np.ndarray, z_b: np.ndarray) -> np.ndarray:
     # Fallback to log-space if underflow or non-positive due to cancellation
     mask = (Z <= tiny) | ~np.isfinite(Z)
     if np.any(mask):
-        logger.info("_interval_Z: using log-space fallback for %d entries", int(np.sum(mask)))
+        logger.info(
+            f"_interval_Z: using log-space fallback for {int(np.sum(mask))} entries"
+        )
         Z_alt = np.exp(log_ndtr(zb[mask])) - np.exp(log_ndtr(za[mask]))
         Z = np.where(mask, Z_alt, Z)
     return Z
@@ -141,16 +143,14 @@ def draw_margin(beta: float, draw_probability: float) -> float:
         Target draw probability p in (0, 1).
     """
     if not (0.0 < draw_probability < 1.0):
-        logger.info("draw_margin(): invalid draw_probability=%.3f", draw_probability)
+        logger.info(f"draw_margin(): invalid draw_probability={draw_probability:.3f}")
         raise ValueError("draw_probability must be in (0, 1)")
     if beta <= 0:
-        logger.info("draw_margin(): invalid beta=%.3f", beta)
+        logger.info(f"draw_margin(): invalid beta={beta:.3f}")
         raise ValueError("beta must be > 0")
     margin = (2.0 ** 0.5) * beta * ndtri((draw_probability + 1.0) / 2.0)
     logger.info(
-        "draw_margin(): beta=%.3f draw_probability=%.3f margin=%.6f",
-        beta,
-        draw_probability,
-        margin,
+        f"draw_margin(): beta={beta:.3f} draw_probability={draw_probability:.3f} "
+        f"margin={margin:.6f}"
     )
     return margin

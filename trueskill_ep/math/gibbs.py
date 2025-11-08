@@ -89,8 +89,8 @@ def prediction(mu_s: ArrayLike, sigma_s: ArrayLike, performance_variance: float)
     if performance_variance <= 0:
         raise ValueError("performance_variance must be positive")
     mu, sigma = _validate_inputs(mu_s, sigma_s)
-    mu_diff = float(_A @ mu.reshape(2, 1))
-    sigma_diff = float(performance_variance + _A @ sigma @ _A.T)
+    mu_diff = float((_A @ mu.reshape(2, 1))[0, 0])
+    sigma_diff = float(performance_variance + (_A @ sigma @ _A.T)[0, 0])
     if sigma_diff <= 0:
         raise ValueError("Resulting performance variance must be positive")
 

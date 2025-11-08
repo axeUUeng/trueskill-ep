@@ -58,7 +58,7 @@ def _download_json(url: str, cache_path: Path, force_refresh: bool = False) -> d
     - force_refresh: when True, ignore cache and re-download
     """
     if cache_path.exists() and not force_refresh:
-        logger.info("Serving cached JSON: %s", cache_path)
+        logger.info(f"Serving cached JSON: {cache_path}")
         with open(cache_path, "r", encoding="utf-8") as f:
             return json.load(f)
 
@@ -67,13 +67,13 @@ def _download_json(url: str, cache_path: Path, force_refresh: bool = False) -> d
     last_err: Optional[Exception] = None
     for attempt in range(3):
         try:
-            logger.info("Downloading %s (attempt %d)", url, attempt + 1)
+            logger.info(f"Downloading {url} (attempt {attempt + 1})")
             resp = requests.get(url, timeout=20)  # type: ignore[attr-defined]
             resp.raise_for_status()
             data = resp.json()
             with open(cache_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
-            logger.info("Cached JSON response to %s", cache_path)
+            logger.info(f"Cached JSON response to {cache_path}")
             return data
         except Exception as e:  # requests exceptions or JSON errors
             last_err = e
@@ -97,7 +97,7 @@ def fetch_shl_json(season: str, force_refresh: bool = False) -> dict:
     """
     cache_path = SHL_DIR / f"shl_{season}.json"
     url = f"https://api.shl.se/rest/v1/statistics/games?season={season}"
-    logger.info("Fetching SHL JSON season=%s", season)
+    logger.info(f"Fetching SHL JSON season={season}")
     return _download_json(url, cache_path, force_refresh)
 
 
@@ -133,10 +133,8 @@ def load_shl_df(season: str, force_refresh: bool = False) -> pd.DataFrame:
     df["outcome"] = df.apply(_row_outcome, axis=1)
     out = df[["season_id", "date", "home_team", "away_team", "home_goals", "away_goals", "outcome"]].copy()
     logger.info(
-        "load_shl_df(): season=%s rows=%d columns=%s",
-        season,
-        len(out),
-        ",".join(out.columns),
+        f"load_shl_df(): season={season} rows={len(out)} "
+        f"columns={','.join(out.columns)}"
     )
     return out
 
@@ -163,8 +161,10 @@ def load_shl_df_many(
         save_path = Path(save_path)
         save_path.parent.mkdir(parents=True, exist_ok=True)
         merged.to_csv(save_path, index=False)
-        logger.info("Persisted merged SHL CSV to %s", save_path)
-    logger.info("load_shl_df_many(): seasons=%s rows=%d", ",".join(seasons), len(merged))
+        logger.info(f"Persisted merged SHL CSV to {save_path}")
+    logger.info(
+        f"load_shl_df_many(): seasons={','.join(seasons)} rows={len(merged)}"
+    )
     return merged
 
 
@@ -196,7 +196,7 @@ def fetch_shl_eliteprospects(
     season_str = str(season)
     cache_path = SHL_DIR / f"eliteprospects_{league.lower()}_{season_str}.json"
     if cache_path.exists() and not force_refresh:
-        logger.info("Serving cached Eliteprospects data: %s", cache_path)
+        logger.info(f"Serving cached Eliteprospects data: {cache_path}")
         with open(cache_path, "r", encoding="utf-8") as f:
             return json.load(f)
 
@@ -216,7 +216,9 @@ def fetch_shl_eliteprospects(
         last_err: Optional[Exception] = None
         for attempt in range(3):
             try:
-                logger.info("Eliteprospects request attempt=%d params=%s", attempt + 1, p)
+                logger.info(
+                    f"Eliteprospects request attempt={attempt + 1} params={p}"
+                )
                 r = requests.get(url, headers=headers, params=p, timeout=30)  # type: ignore[attr-defined]
                 r.raise_for_status()
                 return r.json()
@@ -259,10 +261,8 @@ def fetch_shl_eliteprospects(
     with open(cache_path, "w", encoding="utf-8") as f:
         json.dump(all_items, f, indent=2)
     logger.info(
-        "Fetched Eliteprospects season=%s league=%s games=%d",
-        season_str,
-        league,
-        len(all_items),
+        f"Fetched Eliteprospects season={season_str} league={league} "
+        f"games={len(all_items)}"
     )
     return all_items
 
@@ -348,10 +348,7 @@ def load_shl_df_eliteprospects(
     )
     out = df[["season_id", "date", "home_team", "away_team", "home_goals", "away_goals", "outcome"]]
     logger.info(
-        "load_shl_df_eliteprospects(): league=%s season=%s rows=%d",
-        league,
-        season,
-        len(out),
+        f"load_shl_df_eliteprospects(): league={league} season={season} rows={len(out)}"
     )
     return out
 
@@ -395,7 +392,7 @@ def fetch_shl_sportradar_schedule(
     cache_name = f"sportradar_{tournament_id}_{season_id}.json"
     cache_path = SHL_DIR / cache_name
     if cache_path.exists() and not force_refresh:
-        logger.info("Serving cached Sportradar schedule: %s", cache_path)
+        logger.info(f"Serving cached Sportradar schedule: {cache_path}")
         with open(cache_path, "r", encoding="utf-8") as f:
             return json.load(f)
 
@@ -403,17 +400,15 @@ def fetch_shl_sportradar_schedule(
     for attempt in range(3):
         try:
             logger.info(
-                "Fetching Sportradar schedule tournament=%s season=%s attempt=%d",
-                tournament_id,
-                season_id,
-                attempt + 1,
+                f"Fetching Sportradar schedule tournament={tournament_id} "
+                f"season={season_id} attempt={attempt + 1}"
             )
             r = requests.get(url, params={"api_key": key}, timeout=30)  # type: ignore[attr-defined]
             r.raise_for_status()
             data = r.json()
             with open(cache_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
-            logger.info("Cached Sportradar schedule to %s", cache_path)
+            logger.info(f"Cached Sportradar schedule to {cache_path}")
             return data
         except Exception as e:
             last_err = e
@@ -536,10 +531,8 @@ def load_shl_df_sportradar(
     )
     out = df[["season_id", "date", "home_team", "away_team", "home_goals", "away_goals", "outcome"]]
     logger.info(
-        "load_shl_df_sportradar(): tournament=%s season=%s rows=%d",
-        tournament_id,
-        season_id,
-        len(out),
+        f"load_shl_df_sportradar(): tournament={tournament_id} "
+        f"season={season_id} rows={len(out)}"
     )
     return out
 # ---------------------------------------------------------------------------
@@ -553,7 +546,7 @@ ALLSVENSKAN_API_DIR.mkdir(exist_ok=True)
 def _fetch_allsvenskan_bootstrap(force_refresh: bool = False) -> dict:
     file_path = ALLSVENSKAN_API_DIR / "bootstrap-static.json"
     if file_path.exists() and not force_refresh:
-        logger.info("Serving cached Allsvenskan bootstrap: %s", file_path)
+        logger.info(f"Serving cached Allsvenskan bootstrap: {file_path}")
         with open(file_path, "r", encoding="utf-8") as f:
             return json.load(f)
     _require_requests()
@@ -561,13 +554,13 @@ def _fetch_allsvenskan_bootstrap(force_refresh: bool = False) -> dict:
     last_err: Optional[Exception] = None
     for attempt in range(3):
         try:
-            logger.info("Fetching Allsvenskan bootstrap attempt=%d", attempt + 1)
+            logger.info(f"Fetching Allsvenskan bootstrap attempt={attempt + 1}")
             r = requests.get(url, timeout=30)  # type: ignore[attr-defined]
             r.raise_for_status()
             data = r.json()
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
-            logger.info("Cached Allsvenskan bootstrap to %s", file_path)
+            logger.info(f"Cached Allsvenskan bootstrap to {file_path}")
             return data
         except Exception as e:
             last_err = e
@@ -579,7 +572,7 @@ def _fetch_allsvenskan_bootstrap(force_refresh: bool = False) -> dict:
 def _fetch_allsvenskan_fixtures(force_refresh: bool = False) -> list[dict]:
     file_path = ALLSVENSKAN_API_DIR / "fixtures.json"
     if file_path.exists() and not force_refresh:
-        logger.info("Serving cached Allsvenskan fixtures: %s", file_path)
+        logger.info(f"Serving cached Allsvenskan fixtures: {file_path}")
         with open(file_path, "r", encoding="utf-8") as f:
             return json.load(f)
     _require_requests()
@@ -587,7 +580,7 @@ def _fetch_allsvenskan_fixtures(force_refresh: bool = False) -> list[dict]:
     last_err: Optional[Exception] = None
     for attempt in range(3):
         try:
-            logger.info("Fetching Allsvenskan fixtures attempt=%d", attempt + 1)
+            logger.info(f"Fetching Allsvenskan fixtures attempt={attempt + 1}")
             r = requests.get(url, timeout=30)  # type: ignore[attr-defined]
             r.raise_for_status()
             data = r.json()
@@ -595,7 +588,7 @@ def _fetch_allsvenskan_fixtures(force_refresh: bool = False) -> list[dict]:
                 raise RuntimeError("Unexpected fixtures payload shape")
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
-            logger.info("Cached Allsvenskan fixtures to %s", file_path)
+            logger.info(f"Cached Allsvenskan fixtures to {file_path}")
             return data
         except Exception as e:
             last_err = e
@@ -670,11 +663,7 @@ def load_allsvenskan_api_df(season: int, force_refresh: bool = False) -> pd.Data
     df["season_id"] = season
     out = df[["season_id", "date", "home_team", "away_team", "home_goals", "away_goals", "outcome"]].copy()
     out = out.reset_index(drop=True)
-    logger.info(
-        "load_allsvenskan_api_df(): season=%s rows=%d",
-        season,
-        len(out),
-    )
+    logger.info(f"load_allsvenskan_api_df(): season={season} rows={len(out)}")
     return out
 
 
@@ -696,11 +685,10 @@ def load_allsvenskan_api_df_many(
         save_path = Path(save_path)
         save_path.parent.mkdir(parents=True, exist_ok=True)
         merged.to_csv(save_path, index=False)
-        logger.info("Persisted merged Allsvenskan CSV to %s", save_path)
+        logger.info(f"Persisted merged Allsvenskan CSV to {save_path}")
     logger.info(
-        "load_allsvenskan_api_df_many(): seasons=%s rows=%d",
-        ",".join(map(str, seasons)),
-        len(merged),
+        f"load_allsvenskan_api_df_many(): seasons={','.join(map(str, seasons))} "
+        f"rows={len(merged)}"
     )
     return merged
 

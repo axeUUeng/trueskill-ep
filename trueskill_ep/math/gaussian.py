@@ -31,7 +31,7 @@ class Gaussian:
         """Validate parameters after initialization."""
         if self.sigma2 <= 0:
             raise ValueError("Variance σ² must be positive")
-        logger.info("Gaussian initialized: mu=%.4f sigma2=%.6f", self.mu, self.sigma2)
+        logger.info(f"Gaussian initialized: mu={self.mu:.4f} sigma2={self.sigma2:.6f}")
 
     @classmethod
     def from_canonical(cls, tau: float, eta: float) -> "Gaussian":
@@ -54,16 +54,15 @@ class Gaussian:
             canonical parameters.
         """
         if tau <= 0:
-            logger.info("Gaussian.from_canonical invalid tau=%.6f eta=%.6f", tau, eta)
+            logger.info(
+                f"Gaussian.from_canonical invalid tau={tau:.6f} eta={eta:.6f}"
+            )
             raise ValueError("Precision τ must be positive")
         mu = eta / tau
         sigma2 = 1.0 / tau
         logger.info(
-            "Gaussian.from_canonical: tau=%.6f eta=%.6f -> mu=%.4f sigma2=%.6f",
-            tau,
-            eta,
-            mu,
-            sigma2,
+            f"Gaussian.from_canonical: tau={tau:.6f} eta={eta:.6f} -> "
+            f"mu={mu:.4f} sigma2={sigma2:.6f}"
         )
         return cls(mu, sigma2)
 
@@ -89,11 +88,8 @@ class Gaussian:
         tau2, eta2 = other.to_canonical()
         result = Gaussian.from_canonical(tau1 + tau2, eta1 + eta2)
         logger.info(
-            "Gaussian.prod: %s * %s -> mu=%.4f sigma2=%.6f",
-            self,
-            other,
-            result.mu,
-            result.sigma2,
+            f"Gaussian.prod: {self} * {other} -> "
+            f"mu={result.mu:.4f} sigma2={result.sigma2:.6f}"
         )
         return result
 
@@ -118,21 +114,16 @@ class Gaussian:
         result_eta = eta1 - eta2
         if result_tau <= 0:
             logger.info(
-                "Gaussian.divide invalid: numerator=%s denominator=%s result_tau=%.6f",
-                self,
-                other,
-                result_tau,
+                f"Gaussian.divide invalid: numerator={self} denominator={other} "
+                f"result_tau={result_tau:.6f}"
             )
             raise ValueError(
                 "Resulting precision must be positive; attempted invalid division."
             )
         result = Gaussian.from_canonical(result_tau, result_eta)
         logger.info(
-            "Gaussian.divide: %s / %s -> mu=%.4f sigma2=%.6f",
-            self,
-            other,
-            result.mu,
-            result.sigma2,
+            f"Gaussian.divide: {self} / {other} -> "
+            f"mu={result.mu:.4f} sigma2={result.sigma2:.6f}"
         )
         return result
 
@@ -153,17 +144,14 @@ class Gaussian:
         sigma2_new = self.sigma2 + s2
         if sigma2_new <= 0:
             logger.info(
-                "Gaussian.with_added_variance invalid s2=%.6f current_sigma2=%.6f",
-                s2,
-                self.sigma2,
+                f"Gaussian.with_added_variance invalid s2={s2:.6f} "
+                f"current_sigma2={self.sigma2:.6f}"
             )
             raise ValueError("Resulting variance must be positive")
         result = Gaussian(self.mu, sigma2_new)
         logger.info(
-            "Gaussian.with_added_variance: mu=%.4f sigma2=%.6f (+%.6f)",
-            result.mu,
-            result.sigma2,
-            s2,
+            f"Gaussian.with_added_variance: mu={result.mu:.4f} "
+            f"sigma2={result.sigma2:.6f} (+{s2:.6f})"
         )
         return result
 
