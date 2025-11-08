@@ -2,7 +2,9 @@ pyproject.toml
 tests/test_end_to_end.py
 tests/test_factor_updates.py
 tests/test_gaussian.py
+tests/test_graphviz.py
 tests/test_truncnorm.py
+tests/test_truncnorm_interval.py
 trueskill_ep/__init__.py
 trueskill_ep.egg-info/PKG-INFO
 trueskill_ep.egg-info/SOURCES.txt
@@ -19,4 +21,5 @@ trueskill_ep/io/datasets.py
 trueskill_ep/io/preprocess.py
 trueskill_ep/math/gaussian.py
 trueskill_ep/math/truncnorm.py
+trueskill_ep/viz/graphviz.py
 trueskill_ep/viz/plots.py
