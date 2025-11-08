@@ -24,14 +24,22 @@ class Gaussian:
     mu: float
     sigma2: float
 
-    @staticmethod
-    def from_canonical(tau: float, eta: float) -> "Gaussian":
-        """Create a Gaussian from canonical parameters.
+    def __post_init__(self) -> None:
+        """Validate parameters after initialization."""
+        if self.sigma2 <= 0:
+            raise ValueError("Variance σ² must be positive")
+
+    @classmethod
+    def from_canonical(cls, tau: float, eta: float) -> "Gaussian":
+        """Create a Gaussian from canonical parameters (τ, η).
+
+        For a univariate Gaussian N(μ, σ²), the canonical parameters are
+        τ = 1/σ² and η = μ/σ². This method validates that τ > 0.
 
         Parameters
         ----------
         tau : float
-            Precision (inverse variance) of the Gaussian.
+            Precision (inverse variance) of the Gaussian. Must be > 0.
         eta : float
             Mean times precision of the Gaussian.
 
@@ -41,37 +49,48 @@ class Gaussian:
             A Gaussian distribution corresponding to the provided
             canonical parameters.
         """
-        # Avoid division by zero for degenerate Gaussians
         if tau <= 0:
             raise ValueError("Precision τ must be positive")
         mu = eta / tau
         sigma2 = 1.0 / tau
-        return Gaussian(mu, sigma2)
+        return cls(mu, sigma2)
 
     def to_canonical(self) -> Tuple[float, float]:
-        """Return the canonical parameters (τ, η) of this Gaussian."""
-        if self.sigma2 <= 0:
-            raise ValueError("Variance must be positive")
+        """Return the canonical parameters (τ, η) of this Gaussian.
+
+        Returns
+        -------
+        (tau, eta) : tuple[float, float]
+            Precision and mean-times-precision.
+        """
         tau = 1.0 / self.sigma2
         eta = self.mu / self.sigma2
         return tau, eta
 
-    def __mul__(self, other: "Gaussian") -> "Gaussian":  # type: ignore[override]
-        """Multiply two Gaussians (independent) and return the resulting Gaussian.
+    def prod(self, other: "Gaussian") -> "Gaussian":
+        """Product of two independent Gaussians.
 
-        Since the product of two Gaussians (with independent priors) is
-        proportional to another Gaussian, we can combine them by adding
-        their canonical parameters.
+        The product is computed in canonical space where parameters add:
+        τ = τ₁ + τ₂, η = η₁ + η₂.
         """
         tau1, eta1 = self.to_canonical()
         tau2, eta2 = other.to_canonical()
         return Gaussian.from_canonical(tau1 + tau2, eta1 + eta2)
 
-    def __truediv__(self, other: "Gaussian") -> "Gaussian":  # type: ignore[override]
-        """Divide this Gaussian by another Gaussian.
+    def __mul__(self, other: "Gaussian") -> "Gaussian":  # type: ignore[override]
+        """Alias for :meth:`prod` (product of independent Gaussians)."""
+        return self.prod(other)
 
-        Division corresponds to subtracting canonical parameters, which
-        implements the removal of a message in EP.
+    def __truediv__(self, other: "Gaussian") -> "Gaussian":  # type: ignore[override]
+        """Alias for :meth:`divide` (division of independent Gaussians)."""
+        return self.divide(other)
+
+    def divide(self, other: "Gaussian") -> "Gaussian":
+        """Divide this Gaussian by another (independent) Gaussian.
+
+        Division in canonical space subtracts parameters:
+        τ = τ₁ − τ₂, η = η₁ − η₂. The resulting τ must be strictly
+        positive; otherwise a valid Gaussian does not exist.
         """
         tau1, eta1 = self.to_canonical()
         tau2, eta2 = other.to_canonical()
@@ -87,6 +106,20 @@ class Gaussian:
     def sigma(self) -> float:
         """Return the standard deviation (σ) of this Gaussian."""
         return self.sigma2 ** 0.5
+
+    def with_added_variance(self, s2: float) -> "Gaussian":
+        """Return a new Gaussian with variance increased by ``s2``.
+
+        Parameters
+        ----------
+        s2 : float
+            Amount of variance to add. The resulting variance must be
+            strictly positive.
+        """
+        sigma2_new = self.sigma2 + s2
+        if sigma2_new <= 0:
+            raise ValueError("Resulting variance must be positive")
+        return Gaussian(self.mu, sigma2_new)
 
     def __repr__(self) -> str:
         return f"Gaussian(mu={self.mu:.4f}, sigma={self.sigma:.4f})"

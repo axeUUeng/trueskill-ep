@@ -1,93 +1,139 @@
-
-
 from __future__ import annotations
 
-import math
+from math import log, pi
 from typing import Union
 
 import numpy as np
-from scipy.stats import norm
+from scipy.special import ndtr, log_ndtr, ndtri
 
 
-def _phi(z: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-    """Standard normal PDF."""
-    return norm.pdf(z)
+LOG2PI = log(2.0 * pi)
 
 
-def _Phi(z: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-    """Standard normal CDF."""
-    return norm.cdf(z)
+def phi(z: Union[float, np.ndarray]) -> np.ndarray:
+    """Standard normal PDF evaluated at ``z``.
 
-
-def _logPhi(z: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-    """Natural logarithm of the standard normal CDF.
-
-    Using the log-CDF helps avoid underflow when z is large negative.
+    Accepts scalars or numpy arrays and returns a numpy array.
     """
-    return norm.logcdf(z)
+    z_arr = np.asarray(z, dtype=float)
+    return np.exp(-0.5 * z_arr * z_arr - 0.5 * LOG2PI)
 
 
-def V(z: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-    """Compute V(z) = φ(z) / Φ(z).
+def Phi(z: Union[float, np.ndarray]) -> np.ndarray:
+    """Standard normal CDF evaluated at ``z`` (uses ``scipy.special.ndtr``)."""
+    return ndtr(np.asarray(z, dtype=float))
 
-    This function arises when computing the mean of a truncated
-    normal distribution. It is well-defined for real z; however, when z
-    is very negative, Φ(z) can underflow to zero. In such cases we use
-    an approximation based on the log-CDF.
+
+def V_win(z: Union[float, np.ndarray]) -> np.ndarray:
+    """One-sided V for lower truncation (win): X > m.
+
+    For standardized ``z = (mu - m) / sigma``:
+    V_win(z) = φ(z) / (1 - Φ(z)). Uses a stable log-space denominator.
     """
-    z = np.asarray(z)
-    # Where Φ(z) is extremely small, fall back to log-space evaluation
-    with np.errstate(divide="ignore", over="ignore", under="ignore"):
-        phi = _phi(z)
-        Phi = _Phi(z)
-        # Mask where Phi is tiny
-        mask = Phi < 1e-10
-        V = np.zeros_like(z, dtype=float)
-        V[~mask] = phi[~mask] / Phi[~mask]
-        if np.any(mask):
-            # For extreme negative z, use -z to approximate φ(z)/Φ(z)
-            # following log-exp trick: φ(z)/Φ(z) ≈ |z| when z<<0
-            # derive from asymptotic expansion of tail probability
-            V[mask] = np.abs(z[mask])
-    return V
+    z_arr = np.asarray(z, dtype=float)
+    log_num = -0.5 * z_arr * z_arr - 0.5 * LOG2PI
+    log_den = log_ndtr(-z_arr)  # log(1 - Phi(z)) == log Phi(-z)
+    return np.exp(log_num - log_den)
 
 
-def W(z: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-    """Compute W(z) = V(z) * [V(z) + z].
+def W_win(z: Union[float, np.ndarray]) -> np.ndarray:
+    """One-sided W for lower truncation (win): W = V * (V + z)."""
+    v = V_win(z)
+    return v * (v + np.asarray(z, dtype=float))
 
-    This term appears in the variance update of a truncated normal. As
-    with :func:`V`, we handle extreme values to maintain numerical
-    stability.
+
+def V_loss(z: Union[float, np.ndarray]) -> np.ndarray:
+    """One-sided V for upper truncation (loss): X < m via symmetry."""
+    return -V_win(-np.asarray(z, dtype=float))
+
+
+def W_loss(z: Union[float, np.ndarray]) -> np.ndarray:
+    """One-sided W for upper truncation (loss) via symmetry."""
+    return W_win(-np.asarray(z, dtype=float))
+
+
+def V(z: Union[float, np.ndarray], side: str = "upper") -> np.ndarray:
+    """One-sided V helper.
+
+    Parameters
+    ----------
+    z : array-like
+        Standardized margin (mu - m)/sigma.
+    side : {'upper', 'lower'}
+        'upper' corresponds to X > m (win), 'lower' to X < m (loss).
     """
-    z = np.asarray(z)
-    v = V(z)
-    return v * (v + z)
+    if side == "upper":
+        return V_win(z)
+    if side == "lower":
+        return V_loss(z)
+    raise ValueError("side must be 'upper' or 'lower'")
+
+
+def W(z: Union[float, np.ndarray], side: str = "upper") -> np.ndarray:
+    """One-sided W helper. See :func:`V` for parameterization."""
+    if side == "upper":
+        return W_win(z)
+    if side == "lower":
+        return W_loss(z)
+    raise ValueError("side must be 'upper' or 'lower'")
+
+
+def _interval_Z(z_a: np.ndarray, z_b: np.ndarray) -> np.ndarray:
+    """Compute Z = Φ(z_b) - Φ(z_a) with a simple tail-safe path."""
+    zb = np.asarray(z_b, dtype=float)
+    za = np.asarray(z_a, dtype=float)
+    Z = ndtr(zb) - ndtr(za)
+    tiny = 1e-300
+    # Fallback to log-space if underflow or non-positive due to cancellation
+    mask = (Z <= tiny) | ~np.isfinite(Z)
+    if np.any(mask):
+        Z_alt = np.exp(log_ndtr(zb[mask])) - np.exp(log_ndtr(za[mask]))
+        Z = np.where(mask, Z_alt, Z)
+    return Z
+
+
+def V_interval(z_a: Union[float, np.ndarray], z_b: Union[float, np.ndarray]) -> np.ndarray:
+    """Two-sided V for interval truncation a ≤ X ≤ b.
+
+    Parameters use standardized bounds: z_a = (a - mu)/sigma,
+    z_b = (b - mu)/sigma.
+    """
+    za = np.asarray(z_a, dtype=float)
+    zb = np.asarray(z_b, dtype=float)
+    Z = _interval_Z(za, zb)
+    if np.any(Z <= 0):
+        raise ValueError("Interval probability Z is non-positive; invalid bounds or severe underflow")
+    num = phi(za) - phi(zb)
+    return num / Z
+
+
+def W_interval(z_a: Union[float, np.ndarray], z_b: Union[float, np.ndarray]) -> np.ndarray:
+    """Two-sided W for interval truncation a ≤ X ≤ b."""
+    za = np.asarray(z_a, dtype=float)
+    zb = np.asarray(z_b, dtype=float)
+    Z = _interval_Z(za, zb)
+    if np.any(Z <= 0):
+        raise ValueError("Interval probability Z is non-positive; invalid bounds or severe underflow")
+    v = V_interval(za, zb)
+    term = (za * phi(za) - zb * phi(zb)) / Z
+    return v * v + term
 
 
 def draw_margin(beta: float, draw_probability: float) -> float:
-    """Compute the performance difference margin that results in a given draw probability.
+    """Draw margin m for target draw probability in 1v1 TrueSkill.
 
-    In the TrueSkill model, the difference in team performances `d` is
-    normally distributed with zero mean and variance `2*beta**2` (for
-    two players of equal skill). The probability of a draw is then
-    `P(|d| ≤ m)`, where `m` is the draw margin. This function solves
-    for `m` such that the draw probability equals `draw_probability`.
+    The performance difference D ~ N(0, 2β²). For target draw
+    probability p, the margin is m = √2 · β · Φ⁻¹((p + 1)/2).
 
     Parameters
     ----------
     beta : float
-        The performance standard deviation (β) parameter.
+        Performance standard deviation (β). Must be > 0.
     draw_probability : float
-        Desired probability of a draw in the TrueSkill model.
-
-    Returns
-    -------
-    float
-        The margin `m` such that `P(|d| ≤ m) = draw_probability`.
+        Target draw probability p in (0, 1).
     """
-    if not 0 < draw_probability < 1:
+    if not (0.0 < draw_probability < 1.0):
         raise ValueError("draw_probability must be in (0, 1)")
-    # Solve Φ(m / (√2 * β)) - Φ( -m / (√2 * β)) = draw_probability
-    # By symmetry, this simplifies to 2Φ(z) - 1 = draw_prob, z = m/(√2 β)
-    z = norm.ppf((draw_probability + 1.0) / 2.0)
-    return z * math.sqrt(2.0) * beta
+    if beta <= 0:
+        raise ValueError("beta must be > 0")
+    return (2.0 ** 0.5) * beta * ndtri((draw_probability + 1.0) / 2.0)
